@@ -1,0 +1,11 @@
+{
+  "name": "cup-marker-generator-test",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Testing dependencies for Cup Marker Generator",
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "opentype.js": "^2.0.0",
+    "three": "^0.147.0"
+  }
+}

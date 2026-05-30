@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Cup Marker Generator</title>
+    <link rel="stylesheet" href="./styles.css">
+    
+    <!-- Load JSZip first for 3MF packaging -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <!-- Importmap for Three.js module resolution -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.147.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.147.0/examples/jsm/"
+        }
+      }
+    </script>
+    
+    <!-- Favicon / Styling adjustments -->
+    <style>
+        /* Smooth loading transition */
+        .loaded #loading-overlay {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- App Container -->
+    <div id="app-container">
+        
+        <!-- Sidebar Controls -->
+        <aside id="sidebar">
+            
+            <!-- Sidebar Header -->
+            <div class="sidebar-header">
+                <h1>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-color);">
+                        <path d="M17 8h1a4 4 0 1 1 0 8h-1"/>
+                        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+                        <line x1="6" y1="2" x2="6" y2="4"/>
+                        <line x1="10" y1="2" x2="10" y2="4"/>
+                        <line x1="14" y1="2" x2="14" y2="4"/>
+                    </svg>
+                    CupMark 3D
+                </h1>
+                <p>Generate & export multi-color cup markers for Bambu AMS</p>
+            </div>
+            
+            <!-- Navigation Tabs -->
+            <nav class="tabs">
+                <button class="tab-btn active" data-tab="text-settings">Text</button>
+                <button class="tab-btn" data-tab="body-settings">Body</button>
+                <button class="tab-btn" data-tab="clip-settings">Clip</button>
+                <button class="tab-btn" data-tab="visuals-settings">Visuals</button>
+            </nav>
+            
+            <!-- Scrollable Settings -->
+            <div class="settings-content">
+                
+                <!-- TAB 1: TEXT SETTINGS -->
+                <div class="form-section active" id="text-settings">
+                    <div class="form-section-title">Marker Inscriptions</div>
+                    
+                    <div class="form-group">
+                        <label for="text-front">Front Text (Side A)</label>
+                        <input type="text" id="text-front" value="Juana" maxlength="15" placeholder="e.g. Person's Name">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="text-back">Back Text (Side B)</label>
+                        <input type="text" id="text-back" value="Aktris" maxlength="15" placeholder="e.g. Wine / Beer">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Font Family</label>
+                        <select id="font-select">
+                            <option value="roboto" selected>Roboto (Standard Sans - Offline)</option>
+                            <option value="outfit">Outfit (Modern Clean)</option>
+                            <option value="playfair">Playfair Display (Elegant Serif)</option>
+                            <option value="lobster">Lobster (Fun Cursive)</option>
+                            <option value="custom">Load Custom TTF/OTF File...</option>
+                        </select>
+                    </div>
+
+                    <!-- Custom Font Upload (Shown conditionally when 'custom' is selected) -->
+                    <div class="form-group" id="font-upload-group" style="display: none;">
+                        <label>Upload TTF/OTF Font</label>
+                        <div class="file-upload-wrapper">
+                            <div class="file-upload-btn" id="file-upload-label">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                Choose Font File
+                            </div>
+                            <input type="file" id="font-file-input" accept=".ttf,.otf,.woff">
+                        </div>
+                        <div class="font-loaded-badge" id="font-badge">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            Custom font successfully loaded
+                        </div>
+                    </div>
+                    
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Text Type</label>
+                            <select id="text-type">
+                                <option value="embossed" selected>Raised (AMS)</option>
+                                <option value="recessed">Engraved</option>
+                                <option value="flush">Flush (AMS)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Font Size <span class="val-display" id="val-font-size">8.5mm</span></label>
+                            <input type="range" id="font-size" min="5" max="15" step="0.5" value="8.5">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Text Projection Depth <span class="val-display" id="val-text-depth">1.0mm</span></label>
+                        <input type="range" id="text-depth" min="0.4" max="2.5" step="0.1" value="1.0">
+                    </div>
+                    
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Text Offset X <span class="val-display" id="val-text-offset-x">0mm</span></label>
+                            <input type="range" id="text-offset-x" min="-15" max="15" step="0.5" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Text Offset Y <span class="val-display" id="val-text-offset-y">0mm</span></label>
+                            <input type="range" id="text-offset-y" min="-5" max="5" step="0.5" value="0">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- TAB 2: BODY SETTINGS -->
+                <div class="form-section" id="body-settings">
+                    <div class="form-section-title">Name Plate Dimensions</div>
+                    
+                    <div class="form-group">
+                        <label>Plate Length <span class="val-display" id="val-body-length">52mm</span></label>
+                        <input type="range" id="body-length" min="35" max="75" step="1" value="52">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Plate Height <span class="val-display" id="val-body-height">16mm</span></label>
+                        <input type="range" id="body-height" min="12" max="24" step="1" value="16">
+                    </div>
+                    
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Thickness <span class="val-display" id="val-body-thickness">2.0mm</span></label>
+                            <input type="range" id="body-thickness" min="1.2" max="3.5" step="0.1" value="2.0">
+                        </div>
+                        <div class="form-group">
+                            <label>Corner Radius <span class="val-display" id="val-body-radius">3.0mm</span></label>
+                            <input type="range" id="body-radius" min="1.0" max="6.0" step="0.5" value="3.0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Bevel Size (Printable) <span class="val-display" id="val-bevel-size">0.4mm</span></label>
+                        <input type="range" id="bevel-size" min="0.1" max="0.8" step="0.05" value="0.4">
+                    </div>
+                </div>
+                
+                <!-- TAB 3: CLIP SETTINGS -->
+                <div class="form-section" id="clip-settings">
+                    <div class="form-section-title">Grip & Slot Calibration</div>
+                    
+                    <div class="form-group">
+                        <label>Slot Gap (Glass Rim) <span class="val-display" id="val-slot-gap">2.2mm</span></label>
+                        <input type="range" id="slot-gap" min="0.8" max="6.5" step="0.1" value="2.2">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Slot Depth <span class="val-display" id="val-slot-depth">36mm</span></label>
+                        <input type="range" id="slot-depth" min="15" max="55" step="1" value="36">
+                    </div>
+                    
+                    <div class="form-group-row">
+                        <div class="form-group">
+                            <label>Arm Thickness <span class="val-display" id="val-arm-thickness">1.6mm</span></label>
+                            <input type="range" id="arm-thickness" min="1.0" max="2.5" step="0.1" value="1.6">
+                        </div>
+                        <div class="form-group">
+                            <label>Pre-Tension <span class="val-display" id="val-clip-tension">0.4mm</span></label>
+                            <input type="range" id="clip-tension" min="0.0" max="1.5" step="0.1" value="0.4">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Arm Path Style</label>
+                        <select id="arm-style">
+                            <option value="straight" selected>Straight Arm</option>
+                            <option value="wavy">Wavy Grip</option>
+                            <option value="curved">Under-Curve Grip</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- TAB 4: VISUALS SETTINGS -->
+                <div class="form-section" id="visuals-settings">
+                    <div class="form-section-title">Filament & Color Config</div>
+                    
+                    <div class="form-group color-picker-group">
+                        <input type="color" id="color-body" value="#ff69b4">
+                        <div>
+                            <label style="color:var(--text-primary);">Body Filament Color</label>
+                            <span style="font-size:11px;color:var(--text-secondary);">Simulates the main plastic clip</span>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group color-picker-group">
+                        <input type="color" id="color-text-a" value="#111111">
+                        <div>
+                            <label style="color:var(--text-primary);">Front Text (Side A)</label>
+                            <span style="font-size:11px;color:var(--text-secondary);">Filament for front lettering</span>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group color-picker-group">
+                        <input type="color" id="color-text-b" value="#111111">
+                        <div>
+                            <label style="color:var(--text-primary);">Back Text (Side B)</label>
+                            <span style="font-size:11px;color:var(--text-secondary);">Filament for back lettering</span>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group color-picker-group">
+                        <input type="color" id="color-bg" value="#0a0c10">
+                        <div>
+                            <label style="color:var(--text-primary);">Background Color</label>
+                            <span style="font-size:11px;color:var(--text-secondary);">Adjust viewport background color</span>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- Sidebar Footer Actions -->
+            <div class="sidebar-footer">
+                <button id="btn-export-3mf" class="btn btn-primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Export 3MF Project (AMS)
+                </button>
+                <button id="btn-export-stl" class="btn btn-secondary">
+                    Export STL File (Single-Part)
+                </button>
+            </div>
+            
+        </aside>
+        
+        <!-- 3D Canvas Preview Window -->
+        <main id="viewer-container">
+            
+            <!-- Floating top right options -->
+            <div class="viewer-overlay viewer-top-right">
+                <label class="glass-toggle">
+                    <input type="checkbox" id="toggle-cup" checked>
+                    <span>Show Glass Visualization</span>
+                </label>
+            </div>
+            
+            <!-- Floating bottom left guide -->
+            <div class="viewer-overlay viewer-bottom-left">
+                <h3>Bambu AMS Print Advice</h3>
+                <ul>
+                    <li>Print **flat** directly on the build plate.</li>
+                    <li>Flush text prints flush; raised text prints raised.</li>
+                    <li>No supports needed if using recessed bottom text.</li>
+                    <li>Use **PETG** or **PLA** for flexible springiness.</li>
+                </ul>
+            </div>
+            
+        </main>
+        
+    </div>
+    
+    <!-- Loading Overlay -->
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loading-message">Initializing 3D viewport...</div>
+    </div>
+    
+    <!-- Load scripts as ES Module -->
+    <script type="module" src="./app.js"></script>
+</body>
+</html>
