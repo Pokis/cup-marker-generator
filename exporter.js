@@ -2,10 +2,9 @@ import * as THREE from 'three';
 
 /**
  * Serializes a Three.js mesh to a 3MF XML object definition.
- * Applies the world matrix of the mesh to the vertices so that they are pre-aligned
- * in the coordinates, ensuring they load in the exact correct position in the slicer.
+ * Maps it to the base materials with a custom pid and pindex.
  */
-function serializeMeshTo3MF(mesh, id) {
+function serializeMeshTo3MF(mesh, id, pindex) {
     const geometry = mesh.geometry;
     const positionAttr = geometry.attributes.position;
     const indexAttr = geometry.index;
@@ -14,14 +13,14 @@ function serializeMeshTo3MF(mesh, id) {
     mesh.updateMatrixWorld(true);
     const matrix = mesh.matrixWorld;
     
-    let xml = `    <object id="${id}" type="model" name="${mesh.name}">\n`;
+    let xml = `    <object id="${id}" type="model" pid="1" pindex="${pindex}" name="${mesh.name}">\n`;
     xml += `      <mesh>\n`;
     xml += `        <vertices>\n`;
     
     const tempV = new THREE.Vector3();
     for (let i = 0; i < positionAttr.count; i++) {
         tempV.fromBufferAttribute(positionAttr, i);
-        tempV.applyMatrix4(matrix); // Transform local vertex to world coordinates
+        tempV.applyMatrix4(matrix); // Translate local vertex to world coordinates
         xml += `          <vertex x="${tempV.x.toFixed(4)}" y="${tempV.y.toFixed(4)}" z="${tempV.z.toFixed(4)}" />\n`;
     }
     xml += `        </vertices>\n`;
@@ -29,11 +28,11 @@ function serializeMeshTo3MF(mesh, id) {
     xml += `        <triangles>\n`;
     if (indexAttr) {
         for (let i = 0; i < indexAttr.count; i += 3) {
-            xml += `          <triangle v1="${indexAttr.getX(i)}" v2="${indexAttr.getX(i+1)}" v3="${indexAttr.getX(i+2)}" />\n`;
+            xml += `          <triangle v1="${indexAttr.getX(i)}" v2="${indexAttr.getX(i+1)}" v3="${indexAttr.getX(i+2)}" pid="1" pindex="${pindex}" />\n`;
         }
     } else {
         for (let i = 0; i < positionAttr.count; i += 3) {
-            xml += `          <triangle v1="${i}" v2="${i+1}" v3="${i+2}" />\n`;
+            xml += `          <triangle v1="${i}" v2="${i+1}" v3="${i+2}" pid="1" pindex="${pindex}" />\n`;
         }
     }
     xml += `        </triangles>\n`;
@@ -44,41 +43,59 @@ function serializeMeshTo3MF(mesh, id) {
 }
 
 /**
- * Creates the content of the 3dmodel.model XML file.
+ * Creates the content of the 3dmodel.model XML file with base materials.
  */
 function build3DModelXML(meshes) {
+    // 1. Gather unique colors
+    const uniqueColors = [];
+    const colorToIndex = {};
+    
+    for (const mesh of meshes) {
+        if (!mesh) continue;
+        const colorHex = '#' + mesh.material.color.getHexString().toUpperCase() + 'FF'; // #RRGGBBAA
+        if (!(colorHex in colorToIndex)) {
+            colorToIndex[colorHex] = uniqueColors.length;
+            uniqueColors.push(colorHex);
+        }
+    }
+    
+    // 2. Build materials XML
+    let basematerialsXML = '    <basematerials id="1">\n';
+    for (let i = 0; i < uniqueColors.length; i++) {
+        basematerialsXML += `      <base name="color_${i}" displaycolor="${uniqueColors[i]}" />\n`;
+    }
+    basematerialsXML += '    </basematerials>\n';
+
+    // 3. Build XML Header
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n`;
     xml += `  <metadata name="Title">Custom Cup Marker</metadata>\n`;
     xml += `  <metadata name="Designer">Antigravity Cup Marker Generator</metadata>\n`;
     xml += `  <resources>\n`;
     
-    // Serialize each mesh as a resource
+    xml += basematerialsXML;
+    
+    // 4. Serialize each mesh as a resource (IDs starting from 2, since BaseMaterials is 1)
     let activeIds = [];
-    let currentId = 1;
+    let currentId = 2;
     
     for (const mesh of meshes) {
         if (!mesh) continue;
-        xml += serializeMeshTo3MF(mesh, currentId);
+        const colorHex = '#' + mesh.material.color.getHexString().toUpperCase() + 'FF';
+        const pindex = colorToIndex[colorHex];
+        
+        xml += serializeMeshTo3MF(mesh, currentId, pindex);
         activeIds.push({ id: currentId, name: mesh.name });
         currentId++;
     }
     
-    // Create the Assembly parent object
-    const assemblyId = currentId;
-    xml += `    <object id="${assemblyId}" type="model" name="Cup_Marker_Assembly">\n`;
-    xml += `      <components>\n`;
-    for (const item of activeIds) {
-        xml += `        <component objectid="${item.id}" />\n`;
-    }
-    xml += `      </components>\n`;
-    xml += `    </object>\n`;
-    
     xml += `  </resources>\n`;
     
-    // Instantiate the Assembly object in the build list
+    // 5. Instantiate all objects directly in the build list
     xml += `  <build>\n`;
-    xml += `    <item objectid="${assemblyId}" />\n`;
+    for (const item of activeIds) {
+        xml += `    <item objectid="${item.id}" />\n`;
+    }
     xml += `  </build>\n`;
     xml += `</model>\n`;
     
@@ -111,7 +128,7 @@ export async function exportTo3MF(meshes, JSZipLib) {
 </Relationships>`;
     zip.folder("_rels").file(".rels", relsXML);
     
-    // 3. Add 3D/3dmodel.model containing meshes and assembly
+    // 3. Add 3D/3dmodel.model containing meshes and base materials
     const modelXML = build3DModelXML(meshes);
     zip.folder("3D").file("3dmodel.model", modelXML);
     

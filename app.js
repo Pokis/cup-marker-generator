@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as opentype from 'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.module.js';
-import { createMarkerBodyMesh, create3DText } from './geometry.js';
-import { exportTo3MF, exportToSTL } from './exporter.js';
+import { createMarkerBodyMesh, create3DText } from './geometry.js?v=1.0.2';
+import { exportTo3MF, exportToSTL } from './exporter.js?v=1.0.2';
 
 // Default fonts configuration
 const FONT_URLS = {
@@ -540,7 +540,25 @@ function alignMarkerPosition(params) {
 // Trigger 3MF Project Export
 async function trigger3MFExport() {
     const activeMeshes = [state.bodyMesh, state.textMeshA, state.textMeshB].filter(m => m !== null);
-    if (activeMeshes.length === 0) return;
+    if (activeMeshes.length === 0) {
+        alert("Export failed: No 3D meshes generated yet.");
+        return;
+    }
+    
+    // Print diagnostic info to the browser console (F12)
+    console.log(`=== 3MF Export Diagnostics ===`);
+    console.log(`Total active meshes: ${activeMeshes.length}`);
+    activeMeshes.forEach(m => {
+        console.log(` - Mesh Name: "${m.name}", Vertices: ${m.geometry.attributes.position.count}`);
+    });
+    
+    if (activeMeshes.length < 3) {
+        const missing = [];
+        if (!state.textMeshA) missing.push("Front Text (Side A)");
+        if (!state.textMeshB) missing.push("Back Text (Side B)");
+        console.warn(`Exporting with missing parts: ${missing.join(', ')}`);
+        alert(`Note: Exporting with missing text parts: ${missing.join(', ')}. Check if the font has loaded correctly.`);
+    }
     
     els.btnExport3mf.disabled = true;
     const oldLabel = els.btnExport3mf.innerHTML;

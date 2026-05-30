@@ -169,6 +169,28 @@ export function createMarkerBodyMesh(params) {
 }
 
 /**
+ * Flips the winding order of all triangles in a non-indexed BufferGeometry.
+ * This corrects inside-out normals (flips them from inward to outward pointing).
+ */
+function flipGeometryFaces(geometry) {
+    const positionAttr = geometry.attributes.position;
+    const v1 = new THREE.Vector3();
+    const v2 = new THREE.Vector3();
+    
+    for (let i = 0; i < positionAttr.count; i += 3) {
+        // Swap vertex i+1 and i+2 in the triangle triplet
+        v1.fromBufferAttribute(positionAttr, i + 1);
+        v2.fromBufferAttribute(positionAttr, i + 2);
+        
+        positionAttr.setXYZ(i + 1, v2.x, v2.y, v2.z);
+        positionAttr.setXYZ(i + 2, v1.x, v1.y, v1.z);
+    }
+    
+    positionAttr.needsUpdate = true;
+    geometry.computeVertexNormals();
+}
+
+/**
  * Generates 3D text geometry using opentype.js loaded font and ExtrudeGeometry.
  */
 export function create3DText(text, font, params, side) {
@@ -208,7 +230,7 @@ export function create3DText(text, font, params, side) {
                 shapePath.bezierCurveTo(cmd.x1, -cmd.y1, cmd.x2, -cmd.y2, cmd.x, -cmd.y);
                 break;
             case 'Z':
-                shapePath.closePath();
+                // Three.js ShapePath closes subpaths automatically
                 break;
         }
     }
@@ -224,6 +246,9 @@ export function create3DText(text, font, params, side) {
     };
 
     const geometry = new THREE.ExtrudeGeometry(shapes, extrudeSettings);
+    
+    // Flip faces to correct inward-pointing normals
+    flipGeometryFaces(geometry);
     
     // We want to center the text geometry in X and Y
     geometry.center();
