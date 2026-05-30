@@ -55,10 +55,10 @@ async function main() {
     const bodyMesh = createMarkerBodyMesh(params);
     
     // Create Front Text (Side A)
-    const textMeshA = create3DText("AMS Test", font, params, 'A');
+    const textMeshA = create3DText("Domantas", font, params, 'A');
     
     // Create Back Text (Side B)
-    const textMeshB = create3DText("Wine Glass", font, params, 'B');
+    const textMeshB = create3DText("DomantasLongName", font, params, 'B');
     
     const activeMeshes = [bodyMesh, textMeshA, textMeshB].filter(m => m !== null);
     console.log(`Successfully generated ${activeMeshes.length} meshes.`);

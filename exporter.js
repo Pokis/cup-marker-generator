@@ -89,13 +89,21 @@ function build3DModelXML(meshes) {
         currentId++;
     }
     
+    // Create a single Assembly object containing all parts as components
+    const assemblyId = currentId;
+    xml += `    <object id="${assemblyId}" type="model" name="cup_marker_assembly">\n`;
+    xml += `      <components>\n`;
+    for (const item of activeIds) {
+        xml += `        <component objectid="${item.id}" />\n`;
+    }
+    xml += `      </components>\n`;
+    xml += `    </object>\n`;
+    
     xml += `  </resources>\n`;
     
-    // 5. Instantiate all objects directly in the build list
+    // 5. Instantiate ONLY the assembly object in the build list
     xml += `  <build>\n`;
-    for (const item of activeIds) {
-        xml += `    <item objectid="${item.id}" />\n`;
-    }
+    xml += `    <item objectid="${assemblyId}" />\n`;
     xml += `  </build>\n`;
     xml += `</model>\n`;
     

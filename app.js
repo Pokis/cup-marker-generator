@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as opentype from 'https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.module.js';
-import { createMarkerBodyMesh, create3DText } from './geometry.js?v=1.0.2';
-import { exportTo3MF, exportToSTL } from './exporter.js?v=1.0.2';
+import { createMarkerBodyMesh, create3DText } from './geometry.js?v=1.0.4';
+import { exportTo3MF, exportToSTL } from './exporter.js?v=1.0.4';
 
 // Default fonts configuration
 const FONT_URLS = {
@@ -454,6 +454,11 @@ function rebuildMarker() {
     // 1. Create Marker Body
     state.bodyMesh = createMarkerBodyMesh(params);
     state.markerGroup.add(state.bodyMesh);
+    
+    // Compute Y-shift to align text with the body's name plate
+    state.bodyMesh.geometry.computeBoundingBox();
+    const bbox = state.bodyMesh.geometry.boundingBox;
+    params.bodyYShift = bbox.max.y - params.height / 2;
     
     // 2. Create Side A (Front) Text
     if (els.textFront.value.trim() !== "") {

@@ -201,16 +201,29 @@ export function create3DText(text, font, params, side) {
         depth = 1.0,
         type = 'embossed', // 'embossed', 'recessed', 'flush'
         bodyThickness = 2.0,
+        length = 52,
+        radius = 3.0,
         xOffset = 0,
         yOffset = 0,
+        bodyYShift = 0,
         bevelSize = 0.1
     } = params;
+
+    // Auto-scale font size if the text width exceeds the available name plate length.
+    // Allow a margin of radius * 2 + 2 for rounded corners and padding.
+    const maxWidth = Math.max(10, length - radius * 2 - 2);
+    let effectiveFontSize = fontSize;
+    const textWidth = font.getAdvanceWidth(text, fontSize);
+    if (textWidth > maxWidth) {
+        effectiveFontSize = fontSize * (maxWidth / textWidth);
+    }
+    console.log(`[create3DText] Side ${side} - Text: "${text}", FontSize: ${fontSize}, Width: ${textWidth.toFixed(2)}, MaxWidth: ${maxWidth.toFixed(2)}, Effective: ${effectiveFontSize.toFixed(2)}`);
 
     // Get the vector path from opentype.js
     // Font coordinates are normalized, we define the font size in mm directly
     // The coordinate system of opentype.js: Y increases upwards, but we must use it correctly.
     // In opentype.js, path is drawn with base line at y = 0.
-    const pathData = font.getPath(text, 0, 0, fontSize);
+    const pathData = font.getPath(text, 0, 0, effectiveFontSize);
     
     // Convert to Three.js shapes
     const shapePath = new THREE.ShapePath();
@@ -271,32 +284,36 @@ export function create3DText(text, font, params, side) {
     mesh.castShadow = true;
     mesh.name = `Text_${side}`;
 
+    const posY = yOffset + bodyYShift;
+    let zPos = 0;
+
     // Apply scaling/mirroring and positioning
     if (side === 'A') {
         // Front text
-        // Position at the front surface
-        let zPos = totalBodyThick / 2;
-        if (type === 'recessed') {
-            zPos = totalBodyThick / 2 - depth + 0.1; // push into body
-        } else if (type === 'flush') {
-            zPos = totalBodyThick / 2 - depth; // flush
+        if (type === 'embossed') {
+            zPos = totalBodyThick / 2 + depth / 2 - 0.3; // Protrude by (depth - 0.3), overlap by 0.3
+        } else if (type === 'recessed') {
+            zPos = totalBodyThick / 2 - depth / 2 + 0.1; // Recess by (depth - 0.1), protrude by 0.1 for visibility
+        } else { // 'flush'
+            zPos = totalBodyThick / 2 - depth / 2 + 0.05; // Flush with 0.05 protrusion to prevent Z-fighting
         }
         
-        mesh.position.set(xOffset, yOffset, zPos);
+        mesh.position.set(xOffset, posY, zPos);
     } else {
         // Back text
         // Must be mirrored horizontally so it reads correctly from behind!
         mesh.rotation.y = Math.PI; // Rotate 180 degrees
         
-        let zPos = -totalBodyThick / 2;
-        if (type === 'recessed') {
-            zPos = -totalBodyThick / 2 + depth - 0.1; // push into body from back
-        } else if (type === 'flush') {
-            zPos = -totalBodyThick / 2 + depth; // flush
+        if (type === 'embossed') {
+            zPos = -totalBodyThick / 2 - depth / 2 + 0.3; // Protrude by (depth - 0.3), overlap by 0.3
+        } else if (type === 'recessed') {
+            zPos = -totalBodyThick / 2 + depth / 2 - 0.1; // Recess by (depth - 0.1), protrude by 0.1 for visibility
+        } else { // 'flush'
+            zPos = -totalBodyThick / 2 + depth / 2 - 0.05; // Flush with 0.05 protrusion to prevent Z-fighting
         }
         
         // Offset on X needs to account for rotation (which flips X).
-        mesh.position.set(-xOffset, yOffset, zPos);
+        mesh.position.set(-xOffset, posY, zPos);
     }
 
     return mesh;

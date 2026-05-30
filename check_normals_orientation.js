@@ -57,14 +57,39 @@ async function main() {
     };
     
     const bodyMesh = createMarkerBodyMesh(params);
+    
+    // We need to calculate bodyYShift just like app.js does
+    bodyMesh.geometry.computeBoundingBox();
+    const bodyBbox = bodyMesh.geometry.boundingBox;
+    params.bodyYShift = bodyBbox.max.y - params.height / 2;
+    
     const textMeshA = create3DText("AMS Test", font, params, 'A');
+    const textMeshB = create3DText("Wine Glass", font, params, 'B');
     
     const bodyVol = calculateSignedVolume(bodyMesh.geometry);
-    const textVol = calculateSignedVolume(textMeshA.geometry);
+    const textVolA = calculateSignedVolume(textMeshA.geometry);
+    const textVolB = calculateSignedVolume(textMeshB.geometry);
+    
+    // Compute bounding boxes of geometries
+    bodyMesh.geometry.computeBoundingBox();
+    textMeshA.geometry.computeBoundingBox();
+    textMeshB.geometry.computeBoundingBox();
+    
+    // Calculate world Z bounds (since geometries are centered, we add mesh.position.z)
+    const bodyMinZ = bodyBbox.min.z + bodyMesh.position.z;
+    const bodyMaxZ = bodyBbox.max.z + bodyMesh.position.z;
+    
+    const textAMinZ = textMeshA.geometry.boundingBox.min.z + textMeshA.position.z;
+    const textAMaxZ = textMeshA.geometry.boundingBox.max.z + textMeshA.position.z;
+    
+    const textBMinZ = textMeshB.geometry.boundingBox.min.z + textMeshB.position.z;
+    const textBMaxZ = textMeshB.geometry.boundingBox.max.z + textMeshB.position.z;
     
     console.log("=== Mesh Volume Analysis ===");
-    console.log(`Body Mesh Volume: ${bodyVol.toFixed(4)} mm³ (${bodyVol > 0 ? 'Correct / Outward Normals' : 'Inverted / Inside-Out Normals'})`);
-    console.log(`Text Mesh Volume: ${textVol.toFixed(4)} mm³ (${textVol > 0 ? 'Correct / Outward Normals' : 'Inverted / Inside-Out Normals'})`);
+    console.log(`Body Mesh Volume: ${bodyVol.toFixed(4)} mm³`);
+    console.log(`Body Z Bounds: [${bodyMinZ.toFixed(2)}, ${bodyMaxZ.toFixed(2)}]`);
+    console.log(`Text A Z Bounds: [${textAMinZ.toFixed(2)}, ${textAMaxZ.toFixed(2)}]`);
+    console.log(`Text B Z Bounds: [${textBMinZ.toFixed(2)}, ${textBMaxZ.toFixed(2)}]`);
 }
 
 main().catch(console.error);
